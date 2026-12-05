@@ -17,7 +17,7 @@
   "dependencies": {
     "@knowthankyew/policy-packs": "^1.0.2",
     "@knowthankyew/privacy-telemetry": "^1.0.2",
-    "lucide-react": "^1.79.0",
+    "lucide-react": "^1.85.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "tesseract.js": "^7.0.0"
@@ -27,13 +27,13 @@
     "@types/react": "^18.2.64",
     "@types/react-dom": "^18.2.21",
     "@vitejs/plugin-react": "^6.3.0",
-    "autoprefixer": "^10.7.0",
-    "playwright": "^1.65.1",
-    "postcss": "^8.5.33",
+    "autoprefixer": "^10.7.1",
+    "playwright": "^1.65.2",
+    "postcss": "^8.5.34",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.2.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "chokidar": "^4.0.3",
