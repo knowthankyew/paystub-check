@@ -1,4 +1,12 @@
 import { describe, it, expect } from 'vitest';
+// @ts-expect-error - Node built-ins used in Vitest test environment without @types/node
+import { existsSync, mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+// @ts-expect-error - Node built-ins used in Vitest test environment without @types/node
+import { tmpdir } from 'node:os';
+// @ts-expect-error - Node built-ins used in Vitest test environment without @types/node
+import { dirname, join, resolve } from 'node:path';
+// @ts-expect-error - Node built-ins used in Vitest test environment without @types/node
+import { fileURLToPath } from 'node:url';
 import {
   auditZeroEgress,
   auditStatutoryParity,
@@ -7,6 +15,10 @@ import {
   auditPortfolioMasterBrief,
 // @ts-expect-error - ESM audit script without bundled declaration
 } from '../../scripts/audit-claims.mjs';
+
+const TEST_DIR = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(TEST_DIR, '../..');
+const DEV_ROOT = resolve(REPO_ROOT, '..');
 
 describe('PaystubCheck Claims & Privacy Invariant Linter (claims-linter.test.ts)', () => {
   it('enforces zero remote egress and strict loopback-only CSP invariant', () => {
@@ -69,11 +81,66 @@ describe('PaystubCheck Claims & Privacy Invariant Linter (claims-linter.test.ts)
     expect(errors).toEqual([]);
   });
 
-  it('verifies Portfolio Master Brief parity if brief is present', () => {
+  it('verifies Portfolio Master Brief parity deterministically and when brief is present', () => {
+    const isCi = Boolean(
+      (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CI
+    );
+    const realBriefExists =
+      existsSync(resolve(DEV_ROOT, 'KNOWTHANKYEW_PORTFOLIO_MASTER_BRIEF.md')) ||
+      existsSync(resolve(REPO_ROOT, 'KNOWTHANKYEW_PORTFOLIO_MASTER_BRIEF.md'));
+
     const errors: string[] = [];
-    const checked = auditPortfolioMasterBrief(errors);
-    if (checked) {
-      expect(errors).toEqual([]);
+    const checked = auditPortfolioMasterBrief(errors, {
+      requireBrief: isCi || realBriefExists,
+    });
+    expect(errors).toEqual([]);
+    if (isCi || realBriefExists) {
+      expect(checked).toBe(true);
+    }
+
+    // Deterministic fixture brief check: matching count passes, mismatched count reports drift
+    const unitTestFiles = (readdirSync(TEST_DIR) as string[]).filter(
+      (f: string) => f.endsWith('.test.ts') || f.endsWith('.test.js')
+    );
+    const casePattern = new RegExp('(?<![\\.\\$a-zA-Z0-9_])(?:' + 'i' + 't|' + 'te' + 'st)(?:\\.only|\\.skip)?\\s*\\(', 'g');
+    let expectedCount = 0;
+    for (const file of unitTestFiles) {
+      const code = readFileSync(resolve(TEST_DIR, file), 'utf-8') as string;
+      expectedCount += (code.match(casePattern) || []).length;
+    }
+    expect(expectedCount).toBeGreaterThan(0);
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'paystub-brief-'));
+    try {
+      const tempBriefPath = join(tempDir, 'KNOWTHANKYEW_PORTFOLIO_MASTER_BRIEF.md');
+
+      writeFileSync(
+        tempBriefPath,
+        `| **\`paystub-check\`** | \`knowthankyew/paystub-check\` | React 18, Vite, TS | \`npm audit\` + ${expectedCount}/${expectedCount} Unit Tests |`
+      );
+      const matchErrors: string[] = [];
+      const matchChecked = auditPortfolioMasterBrief(matchErrors, {
+        requireBrief: true,
+        overrideBriefPath: tempBriefPath,
+      });
+      expect(matchChecked).toBe(true);
+      expect(matchErrors).toEqual([]);
+
+      const driftedCount = expectedCount + 7;
+      writeFileSync(
+        tempBriefPath,
+        `| **\`paystub-check\`** | \`knowthankyew/paystub-check\` | React 18, Vite, TS | \`npm audit\` + ${driftedCount}/${driftedCount} Unit Tests |`
+      );
+      const driftErrors: string[] = [];
+      const driftChecked = auditPortfolioMasterBrief(driftErrors, {
+        requireBrief: true,
+        overrideBriefPath: tempBriefPath,
+      });
+      expect(driftChecked).toBe(false);
+      expect(driftErrors).toHaveLength(1);
+      expect(driftErrors[0]).toContain('Portfolio Brief Drift');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
     }
 
     // Negative test: brief required but missing

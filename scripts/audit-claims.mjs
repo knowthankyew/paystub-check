@@ -326,7 +326,11 @@ export function auditPortfolioMasterBrief(
       const newestTestMtime = Math.max(...testFiles.map((f) => statSync(resolve(testsDir, f)).mtimeMs), 0);
       if (reportMtime >= newestTestMtime) {
         const data = JSON.parse(readFileSync(vitestReportPath, 'utf-8'));
-        if (typeof data.numTotalTests === 'number') {
+        if (
+          typeof data.numTotalTests === 'number' &&
+          Array.isArray(data.testResults) &&
+          data.testResults.length === testFiles.length
+        ) {
           actualCount = data.numTotalTests;
         }
       }

@@ -76,7 +76,7 @@ Net Pay: $2,364.52
     expect(whitespaceResult.extractedPay.grossPay).toBe(0);
   });
 
-  it('resilience: safely parses malformed, non-numeric, or negative wage figures', () => {
+  it('resilience: safely parses malformed, non-numeric, or negative wage figures with exact bounds', () => {
     const malformedText = `
       Gross Pay: $NaN
       Net Pay: $-500.00
@@ -85,11 +85,52 @@ Net Pay: $2,364.52
       FICA: $-25.00
     `;
     const result = analyzePaystubText(malformedText, 'TX');
-    expect(result.extractedPay.grossPay).not.toBeNull();
-    expect(result.extractedPay.netPay).not.toBeNull();
-    expect(Number.isNaN(result.extractedPay.grossPay)).toBe(false);
-    expect(Number.isNaN(result.extractedPay.netPay)).toBe(false);
-    expect(result.extractedPay.grossPay).toBeGreaterThanOrEqual(0);
-    expect(result.extractedPay.netPay).toBeGreaterThanOrEqual(0);
+    expect(result.extractedPay.grossPay).toBe(0);
+    expect(result.extractedPay.netPay).toBe(0);
+    expect(result.extractedPay.hourlyRate).toBeUndefined();
+    expect(result.extractedPay.hoursWorked).toBeUndefined();
+    expect(result.extractedPay.overtimeHours).toBeUndefined();
+    expect(result.extractedPay.calculatedAnnualSalary).toBe(0);
+    expect(result.deductionsList).toEqual([
+      {
+        name: 'FICA',
+        amount: 25,
+        isStatutoryTax: true,
+        isIllegalDeduction: false,
+        explanation: undefined,
+      },
+    ]);
+    expect(result.complianceScore).toBe(100);
+
+    // Mixed partial-malformed fixture: valid fields parse to exact numbers while $NaN / $-500.00 stay sanitized (0)
+    const partialMalformedGrossValid = `
+      Pay Period: Bi-Weekly
+      Gross Pay: $2,400.00
+      Net Pay: $-500.00
+      Hourly Rate: $30.00
+      Regular Hours: 80
+      Overtime Hours: $NaN
+    `;
+    const partialA = analyzePaystubText(partialMalformedGrossValid, 'TX');
+    expect(partialA.extractedPay.grossPay).toBe(2400);
+    expect(partialA.extractedPay.netPay).toBe(0);
+    expect(partialA.extractedPay.hourlyRate).toBe(30);
+    expect(partialA.extractedPay.hoursWorked).toBe(80);
+    expect(partialA.extractedPay.overtimeHours).toBeUndefined();
+    expect(partialA.extractedPay.calculatedAnnualSalary).toBe(62400);
+
+    const partialMalformedGrossInvalid = `
+      Pay Period: Bi-Weekly
+      Gross Pay: $NaN
+      Net Pay: $1,850.25
+      Hourly Rate: $abc
+      Regular Hours: $invalid
+    `;
+    const partialB = analyzePaystubText(partialMalformedGrossInvalid, 'TX');
+    expect(partialB.extractedPay.grossPay).toBe(0);
+    expect(partialB.extractedPay.netPay).toBe(1850.25);
+    expect(partialB.extractedPay.hourlyRate).toBeUndefined();
+    expect(partialB.extractedPay.hoursWorked).toBeUndefined();
+    expect(partialB.extractedPay.calculatedAnnualSalary).toBe(0);
   });
 });
