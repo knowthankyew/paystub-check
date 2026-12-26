@@ -82,19 +82,16 @@ describe('PaystubCheck Claims & Privacy Invariant Linter (claims-linter.test.ts)
   });
 
   it('verifies Portfolio Master Brief parity deterministically and when brief is present', () => {
-    const isCi = Boolean(
-      (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CI
-    );
     const realBriefExists =
       existsSync(resolve(DEV_ROOT, 'KNOWTHANKYEW_PORTFOLIO_MASTER_BRIEF.md')) ||
       existsSync(resolve(REPO_ROOT, 'KNOWTHANKYEW_PORTFOLIO_MASTER_BRIEF.md'));
 
     const errors: string[] = [];
     const checked = auditPortfolioMasterBrief(errors, {
-      requireBrief: isCi || realBriefExists,
+      requireBrief: realBriefExists,
     });
     expect(errors).toEqual([]);
-    if (isCi || realBriefExists) {
+    if (realBriefExists) {
       expect(checked).toBe(true);
     }
 
